@@ -28,7 +28,6 @@ use factory_core::analysis::{analyze, render_markdown};
 use factory_core::config::{EngineKind, FactoryConfig};
 use factory_core::events::{Task, parse_events};
 use factory_core::gates::Tier;
-use factory_core::pricing::price_table;
 use factory_core::router::decision::{ResolvedBy, parse_decisions};
 use factory_core::router::learn::learn;
 use factory_core::router::policy::{default_policy, parse_policy};
@@ -245,7 +244,7 @@ fn cmd_analyze(root: &Path, cfg: &FactoryConfig) -> Result<u8, String> {
         }
     }
     let (decisions, _) = parse_decisions(&read_optional(&root.join(&cfg.paths.decisions_file))?.unwrap_or_default());
-    let report = analyze(&runs, &decisions, &price_table());
+    let report = analyze(&runs, &decisions, &cfg.price_table());
     let md = render_markdown(&report);
     let out = root.join(&cfg.paths.reports_dir).join("analysis.md");
     if let Some(d) = out.parent() {

@@ -5,6 +5,9 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::models::parse_model_ref;
+use crate::pricing::{Price, PriceTable, price_table};
+
 use crate::router::RouteOptions;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -101,6 +104,15 @@ pub struct Engines {
     pub default: EngineKind,
     /// Role -> Strands model id (`bedrock/...`, `anthropic/...`, `openai/...`).
     pub models: BTreeMap<String, String>,
+    /// Base URL for `openai/...` models (an OpenAI-compatible server such as
+    /// Ollama's `http://localhost:11434/v1`). Absent: `OPENAI_BASE_URL`, else OpenAI.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub openai_base_url: Option<String>,
+    /// Prices for models the built-in table does not know (local models: all
+    /// zero, `verified: true`). Keyed by the name after `provider/`. These win
+    /// over the built-in table.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub prices: BTreeMap<String, Price>,
     pub budget_usd_per_run: f64,
     /// Upper bound on flow steps, against a graph that loops.
     pub max_steps: u32,
@@ -123,6 +135,13 @@ impl FactoryConfig {
             include_factory_changes: self.autonomy.include_factory_changes,
             high_risk_requires_human: self.autonomy.high_risk_requires_human,
         }
+    }
+
+    /// The built-in price table with `engines.prices` laid over it.
+    pub fn price_table(&self) -> PriceTable {
+        let mut t = price_table();
+        t.models.extend(self.engines.prices.iter().map(|(k, v)| (k.clone(), *v)));
+        t
     }
 
     pub fn model_for(&self, role: &str) -> Option<&str> {
@@ -153,6 +172,9 @@ pub fn parse_config(text: &str) -> Result<FactoryConfig, String> {
     }
     if c.engines.budget_usd_per_run.is_nan() || c.engines.budget_usd_per_run <= 0.0 {
         return Err("factory.config.json: engines.budgetUsdPerRun must be > 0".into());
+    }
+    for (role, id) in &c.engines.models {
+        parse_model_ref(id).map_err(|e| format!("factory.config.json: engines.models.{role}: {e}"))?;
     }
     for m in &c.mutants {
         if m.find == m.replace {

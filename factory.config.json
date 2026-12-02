@@ -131,6 +131,14 @@
       "find": "if self.args.engine != EngineKind::Fake {",
       "replace": "if self.args.engine == self.args.engine {",
       "command": "factoryTest"
+    },
+    {
+      "name": "openai-provider-prefix-sent",
+      "claim": "a local model would be asked for as `openai/<name>`, which no OpenAI-compatible server knows",
+      "file": "factory/cli/src/engine.rs",
+      "find": ".api(OpenAIApi::Chat)\n                    .model_id(r.name)",
+      "replace": ".api(OpenAIApi::Chat)\n                    .model_id(id)",
+      "command": "factoryTest"
     }
   ],
   "boundary": {
@@ -154,16 +162,21 @@
     ]
   },
   "engines": {
-    "$comment": "Strands model ids: 'bedrock/<id>', 'anthropic/<id>', 'openai/<id>'. The fake engine runs the same Strands harness on a scripted model and is never a real result.",
+    "$comment": "Strands model ids: 'bedrock/<id>', 'anthropic/<model>', 'openai/<model>' (any OpenAI-compatible server at openaiBaseUrl). Default: open-weight models on a local Ollama, sized for a 16 GB Apple Silicon Mac (docs/LOCAL_LLM.md). For Bedrock, e.g. 'bedrock/global.anthropic.claude-sonnet-5-5'. The fake engine runs the same Strands harness on a scripted model and is never a real result.",
     "default": "strands",
     "models": {
-      "triage": "bedrock/global.anthropic.claude-haiku-5-5",
-      "planner": "bedrock/global.anthropic.claude-opus-5-5",
-      "implementer": "bedrock/global.anthropic.claude-sonnet-5-5",
-      "qa": "bedrock/global.anthropic.claude-sonnet-5-5",
-      "reviewer": "bedrock/global.anthropic.claude-opus-5-5",
-      "analyst": "bedrock/global.anthropic.claude-sonnet-5-5",
-      "improvement-planner": "bedrock/global.anthropic.claude-opus-5-5"
+      "triage": "openai/qwen3:8b",
+      "planner": "openai/qwen3:8b",
+      "implementer": "openai/qwen2.5-coder:14b",
+      "qa": "openai/qwen3:8b",
+      "reviewer": "openai/qwen3:8b",
+      "analyst": "openai/qwen3:8b",
+      "improvement-planner": "openai/qwen3:8b"
+    },
+    "openaiBaseUrl": "http://127.0.0.1:11434/v1",
+    "prices": {
+      "qwen3:8b": { "input": 0, "output": 0, "cacheWrite": 0, "cacheRead": 0, "verified": true },
+      "qwen2.5-coder:14b": { "input": 0, "output": 0, "cacheWrite": 0, "cacheRead": 0, "verified": true }
     },
     "budgetUsdPerRun": 5,
     "maxSteps": 40

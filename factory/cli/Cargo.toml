@@ -21,3 +21,8 @@ strands-harness.workspace = true
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+# A stand-in OpenAI-compatible server (what Ollama or llama.cpp would be) for
+# the end-to-end test of the real model path.
+axum.workspace = true

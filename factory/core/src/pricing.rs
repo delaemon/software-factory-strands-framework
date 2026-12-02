@@ -59,8 +59,11 @@ pub fn model_key(model_id: &str) -> &str {
     tail.split_once(":").map_or(tail, |(t, _)| t)
 }
 
+/// The exact name after `provider/` first (local models such as `qwen3:8b`
+/// differ only by tag), then the bare [`model_key`].
 pub fn price_for<'a>(table: &'a PriceTable, model_id: &str) -> Option<&'a Price> {
-    table.models.get(model_key(model_id))
+    let name = model_id.split_once('/').map_or(model_id, |(_, n)| n);
+    table.models.get(name).or_else(|| table.models.get(model_key(model_id)))
 }
 
 /// Cost in USD, or `None` when the model has no price.

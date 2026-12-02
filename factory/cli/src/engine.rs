@@ -14,11 +14,12 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use factory_core::config::EngineKind;
+use factory_core::models::{Provider, parse_model_ref};
 use factory_core::pricing::Usage;
 use factory_core::roles::RoleDef;
 use serde_json::Value;
 use strands::agent::InvokeLimits;
+use strands::models::{AnthropicModel, OpenAIApi, OpenAIClientConfig, OpenAIModel};
 use strands::{InvokeOptions, ModelSource};
 use strands_harness::{
     BuiltinToolName, HarnessAgentOptions, MemoryOption, SessionOption, SkillsOption, create_harness,
@@ -45,22 +46,60 @@ fn tools(role: &RoleDef) -> Result<Vec<BuiltinToolName>, String> {
         .collect()
 }
 
+/// What answers the agent: the scripted fake, or a real model by its
+/// `provider/name` id.
+#[derive(Debug, Clone, Copy)]
+pub enum Backend<'a> {
+    Fake { scenario: &'a BTreeMap<String, Value> },
+    Model { id: &'a str, openai_base_url: Option<&'a str> },
+}
+
+impl Backend<'_> {
+    /// The model as telemetry records it: `fake`, or the configured id.
+    pub fn label(&self) -> String {
+        match self {
+            Backend::Fake { .. } => "fake".into(),
+            Backend::Model { id, .. } => (*id).into(),
+        }
+    }
+}
+
+/// The Strands model for a `provider/name` id. A bare id means Bedrock to the
+/// SDK, so the provider prefix is resolved here and never passed through.
+pub fn model_source(id: &str, openai_base_url: Option<&str>) -> Result<ModelSource, String> {
+    let r = parse_model_ref(id)?;
+    Ok(match r.provider {
+        Provider::Bedrock => ModelSource::Id(r.name),
+        Provider::Anthropic => {
+            ModelSource::from(AnthropicModel::builder().model_id(r.name).build().map_err(|e| format!("{id}: {e}"))?)
+        }
+        Provider::OpenAi => {
+            // Chat Completions: every OpenAI-compatible server (Ollama, llama.cpp,
+            // LM Studio, vLLM) implements it, not every one the Responses API.
+            let client = OpenAIClientConfig { base_url: openai_base_url.map(str::to_string), ..Default::default() };
+            ModelSource::from(
+                OpenAIModel::builder()
+                    .api(OpenAIApi::Chat)
+                    .model_id(r.name)
+                    .client_config(client)
+                    .build()
+                    .map_err(|e| format!("{id}: {e}"))?,
+            )
+        }
+    })
+}
+
 /// Run `role` on `prompt` in `workdir`. Never panics on a model failure: the
 /// failure comes back in `error`, and the orchestrator turns it into outcome
 /// `error`.
 pub async fn run_agent(
-    engine: EngineKind,
-    model_id: &str,
+    backend: Backend<'_>,
     role: &RoleDef,
     prompt: &str,
     schema: Value,
     workdir: &Path,
-    scenario: &BTreeMap<String, Value>,
 ) -> AgentReply {
-    let label = match engine {
-        EngineKind::Fake => "fake".to_string(),
-        EngineKind::Strands => model_id.to_string(),
-    };
+    let label = backend.label();
     let failed = |e: String| AgentReply {
         value: None,
         text: String::new(),
@@ -76,9 +115,12 @@ pub async fn run_agent(
     if let Err(e) = std::env::set_current_dir(workdir) {
         return failed(format!("cannot enter {}: {e}", workdir.display()));
     }
-    let model = match engine {
-        EngineKind::Fake => ModelSource::from(fake::model_for(&role.name, scenario)),
-        EngineKind::Strands => ModelSource::Id(model_id.to_string()),
+    let model = match backend {
+        Backend::Fake { scenario } => ModelSource::from(fake::model_for(&role.name, scenario)),
+        Backend::Model { id, openai_base_url } => match model_source(id, openai_base_url) {
+            Ok(m) => m,
+            Err(e) => return failed(e),
+        },
     };
     let options = HarnessAgentOptions::builder()
         .model(model)

@@ -40,8 +40,9 @@ cargo run -p factory -- policy learn
 cargo run -p factory -- analyze
 ```
 
-実モデル（`--engine strands`、既定）は `factory.config.json` の `engines.models` にある
-`bedrock/...` を使います。AWS 認証情報が必要で、まだ実行検証していません（issue 参照）。
+実モデル（`--engine strands`、既定）は `factory.config.json` の `engines.models` に従います。既定は同じマシンの
+**Ollama 上の OSS モデル**（OpenAI 互換 API）で、16GB の Apple Silicon Mac 向けの設定です。手順は
+[`docs/LOCAL_LLM.md`](docs/LOCAL_LLM.md)。`bedrock/…`・`anthropic/…` にも切り替えられます。
 
 ## 原則
 

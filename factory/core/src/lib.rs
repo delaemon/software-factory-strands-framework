@@ -10,6 +10,7 @@ pub mod config;
 pub mod events;
 pub mod flow;
 pub mod gates;
+pub mod models;
 pub mod pricing;
 pub mod prompt;
 pub mod roles;

@@ -14,7 +14,7 @@ use factory_core::config::{EngineKind, FactoryConfig};
 use factory_core::events::{RunEvent, Task};
 use factory_core::flow::{Flow, FlowNode, NodeKind, parse_flow};
 use factory_core::gates::{GateExit, Tier};
-use factory_core::pricing::{Usage, cost_usd, price_table};
+use factory_core::pricing::{Usage, cost_usd};
 use factory_core::prompt::{PromptInput, build_prompt};
 use factory_core::roles::{RoleDef, parse_role};
 use factory_core::router::decision::parse_decisions;
@@ -24,7 +24,7 @@ use factory_core::run::RunState;
 use factory_core::verdict::{check_verdict, schema_for_role};
 use serde_json::Value;
 
-use crate::engine::run_agent;
+use crate::engine::{Backend, run_agent};
 use crate::gates::{Ctx, run_gates};
 use crate::git;
 use crate::util::{append_line, new_id, now_iso, read_optional, slug};
@@ -288,17 +288,14 @@ impl Runner<'_> {
             diff: diff.as_deref(),
             inputs: &inputs,
         });
-        let reply = run_agent(
-            self.args.engine,
-            &model_id,
-            &role,
-            &prompt,
-            schema_for_role(&name),
-            &self.workdir,
-            &self.args.scenario,
-        )
-        .await;
-        let cost = cost_usd(&price_table(), &reply.model, &reply.usage);
+        let backend = match self.args.engine {
+            EngineKind::Fake => Backend::Fake { scenario: &self.args.scenario },
+            EngineKind::Strands => {
+                Backend::Model { id: &model_id, openai_base_url: self.cfg.engines.openai_base_url.as_deref() }
+            }
+        };
+        let reply = run_agent(backend, &role, &prompt, schema_for_role(&name), &self.workdir).await;
+        let cost = cost_usd(&self.cfg.price_table(), &reply.model, &reply.usage);
         let base = NodeResult {
             outcome: Outcome::Error,
             reason: None,
