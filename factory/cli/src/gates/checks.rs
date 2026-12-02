@@ -269,6 +269,13 @@ impl Drop for Restore<'_> {
     }
 }
 
+/// Mutants build in their own target directory. In the shared one, the last
+/// mutant's binaries would be left behind as `target/debug/*` and run as if
+/// they were the real thing (docs/LEDGER.md #4).
+fn mutant_target_dir(target: &Path) -> PathBuf {
+    target.join("mutants")
+}
+
 fn run_mutant(ctx: &Ctx<'_>, m: &Mutant) -> Result<bool, String> {
     let path = ctx.dir.join(&m.file);
     let original = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", m.file))?;
@@ -280,7 +287,7 @@ fn run_mutant(ctx: &Ctx<'_>, m: &Mutant) -> Result<bool, String> {
     let cmd = ctx.config.commands.get(key).ok_or_else(|| format!("{}: commands.{key} is not configured", m.name))?;
     let _restore = Restore { path: &path, original: &original };
     std::fs::write(&path, original.replacen(&m.find, &m.replace, 1)).map_err(|e| e.to_string())?;
-    let target = ctx.target_dir.display().to_string();
+    let target = mutant_target_dir(ctx.target_dir).display().to_string();
     let out = sh(cmd, ctx.dir, &[("CARGO_TARGET_DIR", &target), ("CARGO_TERM_COLOR", "never")])?;
     // Killed when the command fails. A mutant that does not even compile also
     // counts as killed, but that is a weak kill: say so.
@@ -353,6 +360,13 @@ mod tests {
         let gh = format!("{}{}", "ghp_", "a".repeat(36));
         assert_eq!(secret_hits(&gh), vec!["GitHub token"]);
         assert!(secret_hits("nothing here").is_empty());
+    }
+
+    #[test]
+    fn mutants_never_build_into_the_shared_target() {
+        let t = Path::new("/r/target");
+        assert_ne!(mutant_target_dir(t), t);
+        assert!(!mutant_target_dir(t).ends_with("debug") && !mutant_target_dir(t).ends_with("release"));
     }
 
     #[test]
