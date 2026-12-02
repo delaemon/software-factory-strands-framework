@@ -8,8 +8,12 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 static N: AtomicU32 = AtomicU32::new(0);
 
+/// Read at run time: the compile-time `env!` value can name another checkout,
+/// because worktree runs share one target directory and cargo does not rebuild
+/// when only the checkout path changed (docs/LEDGER.md #5).
 fn repo_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    let manifest = std::env::var("CARGO_MANIFEST_DIR").unwrap_or_else(|_| env!("CARGO_MANIFEST_DIR").to_string());
+    Path::new(&manifest).join("../..")
 }
 
 fn sh(dir: &Path, cmd: &str) {

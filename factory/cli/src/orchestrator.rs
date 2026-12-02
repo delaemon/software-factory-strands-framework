@@ -103,7 +103,7 @@ pub async fn run(root: &Path, cfg: &FactoryConfig, args: &RunArgs) -> Result<Run
     let workdir = if args.in_place {
         root.to_path_buf()
     } else {
-        let branch = format!("factory/{}-{}", slug(&args.task.id), &run_id[run_id.len().saturating_sub(6)..]);
+        let branch = format!("factory/{}-{}", slug(&args.task.id), run_id.rsplit('-').next().unwrap_or(&run_id));
         let dir = root.join(&cfg.paths.worktrees_dir).join(&run_id);
         git::add_worktree(root, &dir, &branch, &cfg.git.base_branch)?
     };
