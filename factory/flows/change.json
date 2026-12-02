@@ -1,0 +1,31 @@
+{
+  "name": "change",
+  "description": "Task -> local commit. triage -> plan -> implement -> gates(quick) (retry implement <=3) -> qa -> review -> gates(full) -> route -> publish. An edge without `when` matches `pass` only; every other outcome must be routed explicitly or it goes to the router, which asks.",
+  "start": "triage",
+  "nodes": {
+    "triage": { "role": "triage" },
+    "plan": { "role": "planner" },
+    "implement": { "role": "implementer" },
+    "gates_quick": { "kind": "gates", "tier": "quick" },
+    "qa": { "role": "qa", "diff": true },
+    "review": { "role": "reviewer", "diff": true },
+    "gates_full": { "kind": "gates", "tier": "full" },
+    "route": { "kind": "route" },
+    "publish": { "kind": "action", "action": "publish" },
+    "end": { "kind": "end" }
+  },
+  "edges": [
+    { "from": "triage", "to": "plan" },
+    { "from": "plan", "to": "implement" },
+    { "from": "implement", "to": "gates_quick" },
+    { "from": "gates_quick", "to": "qa" },
+    { "from": "gates_quick", "to": "implement", "when": "fail", "maxAttempts": 3 },
+    { "from": "qa", "to": "review" },
+    { "from": "qa", "to": "implement", "when": "fail", "maxAttempts": 3 },
+    { "from": "review", "to": "gates_full" },
+    { "from": "review", "to": "implement", "when": "fail", "maxAttempts": 3 },
+    { "from": "gates_full", "to": "route", "when": "*" },
+    { "from": "route", "to": "publish", "when": "*" },
+    { "from": "publish", "to": "end", "when": "*" }
+  ]
+}

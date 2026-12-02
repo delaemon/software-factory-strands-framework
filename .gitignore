@@ -1,0 +1,5 @@
+/target
+/.factory/
+/telemetry/
+/reports/
+/.agent/

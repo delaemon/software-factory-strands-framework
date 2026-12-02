@@ -1,0 +1,16 @@
+[package]
+name = "factory-core"
+version = "0.1.0"
+description = "The factory's pure core: flows, verdicts, the ask-vs-automate router, gate vocabulary, pricing, analysis."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+schemars.workspace = true
+
+[lints]
+workspace = true

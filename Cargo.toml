@@ -1,0 +1,35 @@
+[workspace]
+resolver = "3"
+members = [
+    "factory/core",
+    "factory/cli",
+    "apps/orders/core",
+    "apps/orders/queue",
+    "apps/orders/api",
+    "apps/orders/worker",
+    "apps/orders/e2e",
+]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.96"
+license = "Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+schemars = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time", "sync", "signal"] }
+axum = "0.8"
+reqwest = { version = "0.13", default-features = false, features = ["json"] }
+futures = "0.3"
+strands = "0.1.0"
+strands-harness = "0.1.0"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+dbg_macro = "deny"
+todo = "deny"

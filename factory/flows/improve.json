@@ -1,0 +1,16 @@
+{
+  "name": "improve",
+  "description": "SKELETON (not scheduled yet). analyze report -> analyst -> improvement-planner -> route. Each proposed edit becomes a task for the change flow, and a prompt/role edit must pass the eval flow first.",
+  "start": "analyst",
+  "nodes": {
+    "analyst": { "role": "analyst", "inputs": ["reports/analysis.md"] },
+    "improvement_planner": { "role": "improvement-planner" },
+    "route": { "kind": "route" },
+    "end": { "kind": "end" }
+  },
+  "edges": [
+    { "from": "analyst", "to": "improvement_planner" },
+    { "from": "improvement_planner", "to": "route" },
+    { "from": "route", "to": "end", "when": "*" }
+  ]
+}

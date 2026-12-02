@@ -1,0 +1,11 @@
+{
+  "$comment": "USD per million tokens. EVERY VALUE IS A PLACEHOLDER TO VERIFY against the provider's published pricing before any figure derived from it is trusted. 'verified: false' is carried into reports. An unlisted model yields cost null, never 0. Keys are bare model names; provider prefixes (bedrock/, anthropic/, global.anthropic.) are stripped before lookup.",
+  "unit": "usd_per_million_tokens",
+  "models": {
+    "claude-opus-5-5":   { "input": 5.0, "output": 25.0, "cacheWrite": 6.25, "cacheRead": 0.50, "verified": false },
+    "claude-sonnet-5-5": { "input": 3.0, "output": 15.0, "cacheWrite": 3.75, "cacheRead": 0.30, "verified": false },
+    "claude-haiku-5-5":  { "input": 1.0, "output": 5.0,  "cacheWrite": 1.25, "cacheRead": 0.10, "verified": false },
+    "claude-fable-5-2":  { "input": 3.0, "output": 15.0, "cacheWrite": 3.75, "cacheRead": 0.30, "verified": false },
+    "fake":              { "input": 0.0, "output": 0.0,  "cacheWrite": 0.0,  "cacheRead": 0.0,  "verified": true }
+  }
+}

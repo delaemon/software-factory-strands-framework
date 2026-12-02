@@ -1,0 +1,19 @@
+[package]
+name = "orders-queue"
+version = "0.1.0"
+description = "At-least-once message queue: a pure broker, its HTTP surface and a client."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+orders-core = { path = "../core" }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+axum.workspace = true
+reqwest.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,179 @@
+{
+  "$comment": "The only file that knows what the factory is pointed at, which models play which role, and how autonomous it is.",
+  "git": {
+    "baseBranch": "main"
+  },
+  "paths": {
+    "flowsDir": "factory/flows",
+    "agentsDir": "factory/agents",
+    "runsDir": "telemetry/runs",
+    "reportsDir": "reports",
+    "worktreesDir": ".factory/worktrees",
+    "decisionsFile": "decisions/decisions.jsonl",
+    "policyFile": "decisions/policy.json"
+  },
+  "factoryPaths": [
+    "factory",
+    ".github",
+    "factory.config.json",
+    "decisions",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "Cargo.toml"
+  ],
+  "guardPaths": [
+    "factory/cli/src/gates",
+    "factory/core/src/gates.rs",
+    "factory/core/src/router",
+    ".github/workflows",
+    "factory.config.json",
+    "decisions/policy.json"
+  ],
+  "commands": {
+    "fmt": "cargo fmt --all --check -- --color=never",
+    "clippy": "cargo clippy --workspace --all-targets --locked -- -D warnings",
+    "factoryTest": "cargo test --locked -p factory-core -p factory",
+    "appTest": "cargo test --locked -p orders-core -p orders-queue -p orders-api -p orders-worker",
+    "appE2e": "cargo test --locked -p orders-e2e"
+  },
+  "mutants": [
+    {
+      "name": "discount-whole-quantity-tiers",
+      "claim": "every unit would get the best tier reached, so 50 units would cost less than 49 and no test would notice",
+      "file": "apps/orders/core/src/pricing.rs",
+      "find": "let units = (quantity.min(hi - 1) + 1).saturating_sub(lo);",
+      "replace": "let units = if quantity >= lo && quantity < hi { quantity } else { 0 };"
+    },
+    {
+      "name": "tax-on-pre-discount-subtotal",
+      "claim": "customers would be taxed on money they were never charged",
+      "file": "apps/orders/core/src/pricing.rs",
+      "find": "let tax = tax_cents(taxable, policy.tax_bps);",
+      "replace": "let tax = tax_cents(subtotal_cents, policy.tax_bps);"
+    },
+    {
+      "name": "tax-truncated-not-rounded",
+      "claim": "tax would be truncated to the cent instead of rounded half-up",
+      "file": "apps/orders/core/src/pricing.rs",
+      "find": "(2 * numerator + denominator) / (2 * denominator)",
+      "replace": "numerator / denominator"
+    },
+    {
+      "name": "reserved-can-return-to-pending",
+      "claim": "the state machine would accept a backwards transition and an order could be reserved twice",
+      "file": "apps/orders/core/src/state.rs",
+      "find": "OrderState::Reserved => &[OrderState::Paid, OrderState::Cancelled],",
+      "replace": "OrderState::Reserved => &[OrderState::Paid, OrderState::Cancelled, OrderState::Pending],"
+    },
+    {
+      "name": "idempotency-ignores-body",
+      "claim": "a reused Idempotency-Key with a different body would silently return someone else's order",
+      "file": "apps/orders/core/src/idempotency.rs",
+      "find": "if entry.fingerprint != fp {",
+      "replace": "if false {"
+    },
+    {
+      "name": "lease-never-expires",
+      "claim": "a message leased by a worker that died would never be redelivered",
+      "file": "apps/orders/queue/src/broker.rs",
+      "find": "if m.lease_id.is_some() && m.visible_at <= now {",
+      "replace": "if m.lease_id.is_some() && m.visible_at < 0 {"
+    },
+    {
+      "name": "redelivery-not-recognised-as-replay",
+      "claim": "a redelivered message would be refused as a conflict instead of acknowledged as already applied",
+      "file": "apps/orders/api/src/orders.rs",
+      "find": "if order.history.iter().any(|h| h.event_id == input.event_id) {",
+      "replace": "if false {"
+    },
+    {
+      "name": "worker-acks-on-server-error",
+      "claim": "a message whose transition failed with a 5xx would be acked and the order left pending forever",
+      "file": "apps/orders/worker/src/worker.rs",
+      "find": "let _ = deps.queue.nack(&d.lease_id, NackOptions::default()).await;\n    Outcome::Retry",
+      "replace": "let _ = deps.queue.ack(&d.lease_id).await;\n    Outcome::Retry"
+    },
+    {
+      "name": "orders-state-filter-ignored",
+      "claim": "GET /orders?state= would return orders of every state and operators would act on the wrong orders",
+      "file": "apps/orders/api/src/store.rs",
+      "find": "filter.state.is_none_or(|s| o.state == s)",
+      "replace": "true"
+    },
+    {
+      "name": "crash-window-redelivery-e2e",
+      "claim": "end to end, a worker crash between transition and ack would move an order twice or never ack it",
+      "file": "apps/orders/api/src/orders.rs",
+      "find": "order.transition_replays += 1;",
+      "replace": "order.transition_replays += 0;",
+      "command": "appE2e"
+    },
+    {
+      "name": "qa-without-evidence-passes",
+      "claim": "QA that says verified but ran nothing would count as green",
+      "file": "factory/core/src/verdict.rs",
+      "find": "(true, true) => ok(v, Outcome::Fail, Some(\"qa_no_evidence\")),",
+      "replace": "(true, true) => ok(v, Outcome::Pass, None),",
+      "command": "factoryTest"
+    },
+    {
+      "name": "error-falls-through-default-edge",
+      "claim": "a node that errored would take the default edge to the next step as if it had passed",
+      "file": "factory/core/src/flow.rs",
+      "find": "if outcome == Outcome::Pass { out.iter().find(|e| e.when() == When::Pass) } else { None }",
+      "replace": "out.iter().find(|e| e.when() == When::Pass)",
+      "command": "factoryTest"
+    },
+    {
+      "name": "fake-decisions-logged",
+      "claim": "fake runs would write decisions the router then learns from",
+      "file": "factory/cli/src/orchestrator.rs",
+      "find": "if self.args.engine != EngineKind::Fake {",
+      "replace": "if self.args.engine == self.args.engine {",
+      "command": "factoryTest"
+    }
+  ],
+  "boundary": {
+    "pure": [
+      { "path": "factory/core", "allowedDeps": ["serde", "serde_json", "schemars"] },
+      { "path": "apps/orders/core", "allowedDeps": ["serde", "serde_json"] },
+      { "path": "apps/orders/queue/src/broker.rs" },
+      { "path": "apps/orders/api/src/orders.rs" }
+    ],
+    "forbidden": [
+      "SystemTime",
+      "Instant::now",
+      "std::fs",
+      "std::process",
+      "std::net",
+      "std::env",
+      "tokio",
+      "reqwest",
+      "thread::sleep",
+      "rand::"
+    ]
+  },
+  "engines": {
+    "$comment": "Strands model ids: 'bedrock/<id>', 'anthropic/<id>', 'openai/<id>'. The fake engine runs the same Strands harness on a scripted model and is never a real result.",
+    "default": "strands",
+    "models": {
+      "triage": "bedrock/global.anthropic.claude-haiku-5-5",
+      "planner": "bedrock/global.anthropic.claude-opus-5-5",
+      "implementer": "bedrock/global.anthropic.claude-sonnet-5-5",
+      "qa": "bedrock/global.anthropic.claude-sonnet-5-5",
+      "reviewer": "bedrock/global.anthropic.claude-opus-5-5",
+      "analyst": "bedrock/global.anthropic.claude-sonnet-5-5",
+      "improvement-planner": "bedrock/global.anthropic.claude-opus-5-5"
+    },
+    "budgetUsdPerRun": 5,
+    "maxSteps": 40
+  },
+  "autonomy": {
+    "$comment": "Carried over from software-factory-framework: green gates + approving review => automate, factory self-changes included, EXCEPT a high risk, which always asks a human.",
+    "autoMerge": true,
+    "includeFactoryChanges": true,
+    "maxAttempts": 3,
+    "askBelowConfidence": 0.55,
+    "highRiskRequiresHuman": true
+  }
+}

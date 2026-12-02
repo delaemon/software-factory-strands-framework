@@ -1,0 +1,23 @@
+[package]
+name = "factory"
+version = "0.1.0"
+description = "The factory's shell: runs flows on Strands agents, gates, decisions, telemetry."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "factory"
+path = "src/main.rs"
+
+[dependencies]
+factory-core = { path = "../core" }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+strands.workspace = true
+strands-harness.workspace = true
+
+[lints]
+workspace = true
